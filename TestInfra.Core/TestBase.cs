@@ -27,7 +27,7 @@ public abstract class TestBase : IAsyncLifetime
     /// <summary>
     /// Starts a fresh browser session before each test. Headed mode is controlled by <c>Headed</c> in appsettings.json.
     /// </summary>
-    public async ValueTask InitializeAsync()
+    public virtual async ValueTask InitializeAsync()
         => _session = await BrowserSession.StartAsync(TestSettings.BaseUrl, headless: !TestSettings.Headed);
 
     /// <summary>
