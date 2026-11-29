@@ -19,4 +19,12 @@ public sealed class TextInput(ILocator locator) : Control(locator)
     /// Returns the input's current value.
     /// </summary>
     public Task<string> ValueAsync() => Locator.InputValueAsync();
+
+    /// <summary>
+    /// The validation (or helper) message shown below the input, e.g. "Enter a city.".
+    /// Assert it with <c>ValidationMessage.Expect().ToHaveTextAsync(...)</c>.
+    /// </summary>
+    public Label ValidationMessage => new(Locator
+        .Locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' mud-input-control ')][1]")
+        .Locator(".mud-input-helper-text"));
 }

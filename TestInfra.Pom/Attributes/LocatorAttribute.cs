@@ -10,9 +10,11 @@ namespace TestInfra.Pom.Attributes;
 public abstract class LocatorAttribute : Attribute
 {
     /// <summary>
-    /// Element may be absent. It is not waited for: the property
-    /// is set if the element is visible, otherwise null.
-    /// Declare such properties nullable and without 'required'.
+    /// Element may be absent when the page object is created (it may appear or disappear later).
+    /// It is not waited for, but the property is always set, so its presence can be asserted at any
+    /// time with the retrying assertions, e.g. <c>Expect().ToBeVisibleAsync()</c> or
+    /// <c>Expect().Not.ToBeVisibleAsync()</c>. For a nested page object, its required elements are not
+    /// waited for either.
     /// </summary>
     public bool Optional { get; init; }
 

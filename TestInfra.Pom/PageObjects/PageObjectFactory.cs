@@ -7,8 +7,8 @@ using TestInfra.Pom.Attributes;
 namespace TestInfra.Pom.PageObjects;
 
 /// <summary>
-/// Creates page objects and populates their locator-attributed properties. Required elements are waited
-/// for until visible (throws on timeout); optional elements are only checked once and left null if absent.
+/// Creates page objects and populates their locator-attributed properties. Required
+/// elements are waited for until visible (throws on timeout); optional elements are not waited for.
 /// </summary>
 public static class PageObjectFactory
 {
@@ -20,7 +20,7 @@ public static class PageObjectFactory
     public static async Task<T> CreateAsync<T>(IPage page) where T : PageObject
     {
         var pageObject = (T)Activator.CreateInstance(typeof(T), page)!;
-        await InitializeAsync(pageObject, 0);
+        await InitializeAsync(pageObject, 0, waitForRequired: true);
         return pageObject;
     }
 
@@ -33,7 +33,7 @@ public static class PageObjectFactory
     public static async Task<T> CreateAsync<T>(ILocator root) where T : PageObject
     {
         var pageObject = (T)Activator.CreateInstance(typeof(T), root)!;
-        await InitializeAsync(pageObject, 0);
+        await InitializeAsync(pageObject, 0, waitForRequired: true);
         return pageObject;
     }
 
@@ -42,7 +42,8 @@ public static class PageObjectFactory
     /// </summary>
     /// <param name="pageObject">Page object to populate.</param>
     /// <param name="depth">Nesting level, used for log indentation.</param>
-    private static async Task InitializeAsync(PageObject pageObject, int depth)
+    /// <param name="waitForRequired">False inside an optional nested page object: nothing is waited for.</param>
+    private static async Task InitializeAsync(PageObject pageObject, int depth, bool waitForRequired)
     {
         var name = pageObject.GetType().Name;
         var total = Stopwatch.StartNew();
@@ -50,7 +51,7 @@ public static class PageObjectFactory
 
         foreach (var (prop, attr) in GetLocatorProperties(pageObject))
         {
-            await InitializePropertyAsync(pageObject, prop, attr, depth + 1);
+            await InitializePropertyAsync(pageObject, prop, attr, depth + 1, waitForRequired);
         }
 
         PageObjectLog.Write(depth, $"page object {name} ready after {total.ElapsedMilliseconds} ms");
@@ -69,43 +70,41 @@ public static class PageObjectFactory
             .Select(x => (x.Prop, x.Attr!));
 
     /// <summary>
-    /// Creates the control for one property and assigns it. Required: waits until visible. Optional: leaves
-    /// the property null if not visible. Nested page objects are initialized afterwards.
+    /// Creates the control for one property and assigns it. Required: waits until visible. Optional: not
+    /// waited for (the property is set anyway). Nested page objects are initialized afterwards; inside an
+    /// optional one nothing is waited for.
     /// </summary>
     /// <param name="pageObject">Page object owning the property.</param>
     /// <param name="prop">Property to populate.</param>
     /// <param name="attr">Locator attribute declared on <paramref name="prop"/>.</param>
     /// <param name="depth">Nesting level, used for log indentation.</param>
+    /// <param name="waitForRequired">False inside an optional nested page object.</param>
     private static async Task InitializePropertyAsync(PageObject pageObject,
                                                       PropertyInfo prop,
                                                       LocatorAttribute attr,
-                                                      int depth)
+                                                      int depth,
+                                                      bool waitForRequired)
     {
         var label = $"{pageObject.GetType().Name}.{prop.Name}";
         var locator = attr.Resolve(pageObject.Root);
-
-        if (attr.Optional)
-        {
-            var present = await locator.IsVisibleAsync();
-            PageObjectLog.Write(depth, $"{label} optional, {(present ? "present" : "not present")}");
-            if (!present)
-            {
-                return; // property stays null
-            }
-        }
 
         var value = Activator.CreateInstance(prop.PropertyType, locator)
             ?? throw new InvalidOperationException($"Cannot create {prop.PropertyType} for {label}.");
         prop.SetValue(pageObject, value);
 
-        if (!attr.Optional)
+        var wait = waitForRequired && !attr.Optional;
+        if (wait)
         {
             await WaitUntilVisibleAsync(locator, label, depth);
+        }
+        else
+        {
+            PageObjectLog.Write(depth, $"{label} optional, not waited for");
         }
 
         if (value is PageObject nested)
         {
-            await InitializeAsync(nested, depth);
+            await InitializeAsync(nested, depth, wait);
         }
     }
 
