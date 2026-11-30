@@ -14,4 +14,7 @@ public static class LocatorExtensions
     /// <param name="locator">Locator to assert on.</param>
     public static ILocatorAssertions Expect(this ILocator locator)
         => Assertions.Expect(locator);
+
+    public static IPageAssertions Expect(this IPage page)
+        => Assertions.Expect(page);
 }
